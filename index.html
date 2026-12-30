@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小黑盒收藏备份</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#192f3d;font:15px/1.65 "Microsoft YaHei",sans-serif}
+main{max-width:920px;margin:36px auto;padding:0 20px}h1{font-size:28px;margin:4px 0 18px;letter-spacing:1px}
+h2{font-size:17px;margin:0 0 10px}small,p{font-size:14px;color:#536875;margin:7px 0}
+section{background:white;border:1px solid #dae4e8;border-radius:15px;padding:19px 22px;margin:14px 0}
+b{color:#08766c}button,select{border:1px solid #c8d7dc;color:#163f4b;background:white;font:inherit;cursor:pointer;padding:7px 14px;border-radius:8px}
+button:hover{background:#e7f5f2}.go{background:#086c63;color:white;border-color:#086c63}.go:hover{background:#08534c}
+button:disabled,select:disabled{opacity:.45;cursor:default}summary{cursor:pointer;color:#316175}
+textarea{width:100%;border:1px solid #ccd9df;border-radius:8px;margin:10px 0;font:inherit;padding:10px}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:9px 0}
+#message{padding:11px 16px;background:#e3f4f1;overflow-wrap:anywhere;border-radius:8px;white-space:pre-wrap}
+#queue{max-height:335px;overflow:auto}article{display:grid;gap:10px;grid-template-columns:60px 1fr auto;align-items:center;padding:8px 0;border-bottom:1px solid #edf1f3}
+article button{padding:2px 8px;font-size:13px}a{color:#194b62;overflow-wrap:anywhere;text-decoration:none}a:hover{text-decoration:underline}article small{display:block;margin:0;overflow-wrap:anywhere}.warn{color:#a04d13}progress{width:100%;accent-color:#08766c}
+</style>
+<main>
+<small>本机存档　/　仅处理你可查看的内容</small>
+<h1>小黑盒收藏备份</h1>
+<section>
+<h2>1　收集帖子</h2>
+<p>在小黑盒网页版打开一个收藏夹，点浏览器工具栏中的本扩展，再回到这里。可以分多次添加，重复链接会合并。</p>
+<div class="row"><button id="scan" class="go">滚动收集当前收藏夹</button><button id="once">只收集已加载的链接</button><button id="tabs">添加已打开的帖子</button></div>
+<p id="source"></p>
+<details><summary>粘贴网页链接或分享文本</summary><textarea rows="3" id="links" placeholder="可以一次粘贴多个含 link_id 的分享链接，或 https://www.xiaoheihe.cn/app/bbs/link/…"></textarea><button id="add">添加到队列</button></details>
+</section>
+<section>
+<h2>2　保存到本地</h2>
+<div class="row"><button id="pick">选择存档文件夹</button><b id="path">尚未选择</b></div>
+<div class="row"><label for="mode">评论范围</label><select id="mode"><option value="0">仅正文和图片</option><option value="1" selected>含已显示的评论</option><option value="10">尝试再加载评论，最多 10 轮</option></select></div>
+<p>每篇生成 Markdown 和 HTML，共用本地图片。评论顺序跟随网页，加载轮数不等于页数。先试存一篇，确认效果后再批量运行。</p>
+<div class="row"><button id="trial">试存首篇待办</button><button class="go" id="start">开始 / 继续</button><button id="stop" disabled>暂停</button><button id="retry">重试异常项</button></div>
+<div role="status" id="message">请先收集链接，核对数量和标题。列表可能混入推荐帖，可单独移除。</div>
+</section>
+<section><h2 id="count"></h2>
+<progress id="meter" value="0" max="1"></progress>
+<div id="queue"></div>
+<div class="row"><button id="list">导出链接及状态</button><button id="clear">清空队列</button></div>
+<small>清空队列不会删除文件。运行时保持本页打开。若更换文件夹或评论范围，已完成项不会自动重存，可点对应条目的「重存」。</small>
+</section>
+</main>
+<script src="extract.js"></script><script src="save.js"></script><script src="app.js"></script></html>

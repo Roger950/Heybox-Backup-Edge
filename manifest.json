@@ -1,0 +1,8 @@
+{
+ "manifest_version":3,"name":"小黑盒收藏备份","version":"1.0.0",
+ "description":"从打开的收藏列表收集帖子，按队列保存到本机文件夹。支持 Markdown、HTML 和本地图片。",
+ "permissions":["scripting","storage"],
+ "host_permissions":["https://www.xiaoheihe.cn/*","https://*.max-c.com/*","https://*.xiaoheihe.cn/*","https://*.heybox.cn/*"],
+ "background":{"service_worker":"open.js"},
+ "action":{"default_title":"打开小黑盒收藏备份"}
+}
