@@ -105,6 +105,24 @@ async function savePost(root,id,p,mode,update){
  const info=[p.author,p.date,'存档于 '+date,'图片 '+files.size+'/'+set.size,+mode?'已显示的评论及回复 '+p.replies.length+' 条':'未选评论'].filter(Boolean).join(' · ');
  let md='# '+mdText(p.title)+'\n\n[小黑盒原帖]('+url+')　'+mdText(info)+'\n\n';
  let html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\' file:; style-src \'unsafe-inline\'"><title>'+esc(p.title)+'</title><style>body{max-width:780px;margin:36px auto;padding:0 6%;font:17px/1.85 system-ui;color:#192f3d;overflow-wrap:anywhere}img{display:block;max-width:100%;height:auto;margin:16px auto}a{color:#006d61}small{color:#536875}pre,blockquote,section{padding:1em;background:#f4f6f8;white-space:pre-wrap;margin:1em 0}h1{line-height:1.35;font-size:1.7em}td,th{border:1px solid #bbb;padding:6px}@media print{img{max-height:90vh;break-inside:avoid}body{font-size:11pt;margin:0;padding:0}}</style><body><h1>'+esc(p.title)+'</h1><small><a href="'+url+'">小黑盒原帖</a>　'+esc(info)+'</small>';
+ if(p.cy?.length){
+   md+='## 我的 CY 插眼\n\n[全部插眼](../CY记录.md)\n\n';
+   html+='<section><a href="../打开索引.html">返回全部插眼</a><h2>我的 CY 插眼</h2>';
+   let missing=0;
+   for(const r of p.cy){
+     const time=r.created?new Date(r.created).toLocaleString('zh-CN',{hour12:false}):'时间未知';
+     const meta=time+' · '+r.kind+(r.replyTo?' · 回复 '+r.replyTo:'');
+     const note=r.text||'（没有附言）';
+     md+='**'+mdText(meta)+'**\n\n'+mdText(note)+'\n\n';
+     html+='<p><small>'+esc(meta)+'</small><br>'+esc(note)+'</p>';
+     if(r.quote){
+       md+='> '+mdText(r.quote).replaceAll('\n','\n> ')+'\n\n';
+       html+='<blockquote>'+esc(r.quote)+'</blockquote>';
+     }else if(r.kind==='回复'||r.replyTo)missing++;
+   }
+   if(missing)warnings.push(missing+' 条插眼未取得被回复的原评论');
+   html+='</section>';md+='## 帖子正文\n\n';
+ }
  if(warnings.length){md+='> '+warnings.join('，')+'\n\n';html+='<p>'+esc(warnings.join('，'))+'</p>'}
  md+=render(p.body,files,false);html+='<main>'+render(p.body,files,true)+'</main>';
  if(p.replies.length){

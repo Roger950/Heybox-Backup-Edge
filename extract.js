@@ -110,7 +110,10 @@ function readPage(action,withComments){
      const row=el.closest('.comment-children-item,.comment-children__item,.link-comment__comment-item,.comment-item,.comment-item__content-container,[data-comment-id]')||el.parentElement;
      const author=one('.comment-item__username,.children-item__comment-creator,.comment-item__name,[class*="nickname"],[class*="user-name"],[class*="username"]',row);
      const data=tree(el);
-     if(data)replies.push({name:author?.innerText?.trim().split('\n')[0]||'',data});
+     const marked=el.closest('[data-comment-id],[data-commentid],[data-reply-id]')||row;
+     const commentId=marked.getAttribute('data-comment-id')||marked.getAttribute('data-commentid')||marked.getAttribute('data-reply-id')||'';
+     if(data)replies.push({name:author?.innerText?.trim().split('\n')[0]||'',data,commentId,
+       plain:commentId?(el.innerText||'').trim().slice(0,16000):''});
    }
  }
  return {title,author:label('.link-user__username,.image-text__author,.post-author,.author-name'),

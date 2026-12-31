@@ -1,9 +1,10 @@
 const $=id=>document.getElementById(id);
+let cyRunning=false;
 let source=Number(new URL(location.href).searchParams.get('source')), q=[], root, busy=false, stop=false;
 function say(s){$('message').textContent=s}
 async function showSource(){
  const t=await chrome.tabs.get(source).catch(()=>null);
- $('source').textContent=t?.url?.startsWith('https://www.xiaoheihe.cn/')?'来源标签页　'+(t.title||t.url):'尚未连接收藏页。也可直接粘贴帖子链接。';
+ $('source').textContent=t?.url?.startsWith('https://www.xiaoheihe.cn/')?'已连接网页　'+(t.title||t.url):'请在已登录的小黑盒网页点击扩展图标，再回到这里。';
 }
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(!busy&&m.source){source=m.source;showSource()}reply({ok:true})});
 const persist=()=>chrome.storage.local.set({queue:q,mode:$('mode').value});
@@ -27,7 +28,8 @@ function draw(){
    }
    row.append(state,desc,ops);$('queue').append(row);
  }
- for(const b of document.querySelectorAll('button,select,textarea'))b.disabled=b.id==='stop'?!busy:busy;
+ for(const b of document.querySelectorAll('button,select,textarea'))b.disabled=
+   b.id==='cyStop'?!cyRunning:b.id==='stop'?(!busy||cyRunning):busy;
 }
 function addItems(items){
  const old=new Map(q.map(a=>[a.id,a]));let n=0;
@@ -91,8 +93,8 @@ $('list').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(q.map(a=>({...a,url:postURL(a.id)})),null,2)],{type:'application/json'}));
  const link=el('a','');link.href=url;link.download='小黑盒存档清单.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
-async function exportOne(a){
- const start=Date.now(), mode=$('mode').value;
+async function exportOne(a,destination=root,mode=$('mode').value,report=say,events=[]){
+ const start=Date.now();
  const tab=await chrome.tabs.create({url:postURL(a.id),active:false});
  let keep=false;
  try{
@@ -119,7 +121,7 @@ async function exportOne(a){
    await read('expand');await wait(1900);
    let last='',stable=0;
    if(mode==='10')for(let i=0;i<10&&!stop;i++){
-     say(a.title+'　加载评论，第 '+(i+1)+' 轮');
+     report(a.title+'　加载评论，第 '+(i+1)+' 轮');
      const r=await read('more');
      stable=r.mark===last?stable+1:0;last=r.mark;
      if(stable>=3)break;
@@ -127,7 +129,8 @@ async function exportOne(a){
    }
    if(stop)return;
    const p=await read('save');
-   Object.assign(a,await savePost(root,a.id,p,mode,v=>say(a.title+'　'+v)));
+   if(events.length)p.cy=CY.joinComments(events,p.replies);
+   Object.assign(a,await savePost(destination,a.id,p,mode,v=>report(a.title+'　'+v)));
  }finally{
    if(!keep){
      const t=await chrome.tabs.get(tab.id).catch(()=>null);

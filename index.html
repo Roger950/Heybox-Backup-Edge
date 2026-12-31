@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小黑盒收藏备份</title>
+<title>小黑盒收藏备份 · CY</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#192f3d;font:15px/1.65 "Microsoft YaHei",sans-serif}
 main{max-width:920px;margin:36px auto;padding:0 20px}h1{font-size:28px;margin:4px 0 18px;letter-spacing:1px}
@@ -14,15 +14,33 @@ textarea{width:100%;border:1px solid #ccd9df;border-radius:8px;margin:10px 0;fon
 #message{padding:11px 16px;background:#e3f4f1;overflow-wrap:anywhere;border-radius:8px;white-space:pre-wrap}
 #queue{max-height:335px;overflow:auto}article{display:grid;gap:10px;grid-template-columns:60px 1fr auto;align-items:center;padding:8px 0;border-bottom:1px solid #edf1f3}
 article button{padding:2px 8px;font-size:13px}a{color:#194b62;overflow-wrap:anywhere;text-decoration:none}a:hover{text-decoration:underline}article small{display:block;margin:0;overflow-wrap:anywhere}.warn{color:#a04d13}progress{width:100%;accent-color:#08766c}
+.cy{border-top:4px solid #08766c;padding:23px 26px}.cy h2{font-size:22px;margin:0}.cy p{max-width:46em}
+.cy .lead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.cy .row{margin:15px 0}.cy .go{font-weight:600;padding:9px 18px}.cy small{display:block;overflow-wrap:anywhere}
+#source{overflow-wrap:anywhere;margin:0 0 18px}#cyMessage{color:#095e56;overflow-wrap:anywhere}
+#cyCount{font-size:14px;margin-top:8px}#cyMeter{height:9px}#cyPath{font-weight:500;font-size:13px}
+.standard{margin-top:25px}.standard>summary{font-weight:600;font-size:18px;color:#192f3d}
+.standard>summary small{font-weight:400;margin-left:12px}
+@media(max-width:540px){main{margin:20px auto;padding:0 12px}section,.cy{padding:16px}h1{font-size:24px}button,select{max-width:100%}}
 </style>
 <main>
-<small>本机存档　/　仅处理你可查看的内容</small>
+<small>本机存档　/　版本 1.1.0</small>
 <h1>小黑盒收藏备份</h1>
+<p id="source"></p>
+<section class="cy">
+<div class="lead"><h2>CY 插眼</h2><b id="cyPath"></b></div>
+<p>选择保存位置后，自动读取当前账号的插眼记录。同一帖下的多次插眼分别保留，原帖只保存一次。</p>
+<div class="row"><label for="cyMode">原帖内容</label><select id="cyMode"><option value="0">正文和图片</option><option value="1" selected>正文、图片和已显示的评论</option><option value="10">另尝试加载评论，最多 10 轮</option></select></div>
+<div class="row"><button id="cyGo" class="go">一键备份 CY</button><button id="cyList">仅备份插眼清单</button><button id="cyStop" disabled>暂停备份</button></div>
+<div id="cyMessage" role="status">首次使用可先备份清单，核对数量后再保存原帖。</div>
+<div id="cyCount"></div><progress id="cyMeter" max="1" value="0" aria-label="已写入原帖的比例"></progress>
+<small>保留来源页和本面板。重选同一位置可续存，打开「打开索引.html」离线阅读。已删除或未展开的评论可能缺失。</small>
+</section>
+<details class="standard"><summary>普通收藏备份<small>收集收藏夹、打开的帖子或手动粘贴链接</small></summary>
 <section>
 <h2>1　收集帖子</h2>
 <p>在小黑盒网页版打开一个收藏夹，点浏览器工具栏中的本扩展，再回到这里。可以分多次添加，重复链接会合并。</p>
 <div class="row"><button id="scan" class="go">滚动收集当前收藏夹</button><button id="once">只收集已加载的链接</button><button id="tabs">添加已打开的帖子</button></div>
-<p id="source"></p>
 <details><summary>粘贴网页链接或分享文本</summary><textarea rows="3" id="links" placeholder="可以一次粘贴多个含 link_id 的分享链接，或 https://www.xiaoheihe.cn/app/bbs/link/…"></textarea><button id="add">添加到队列</button></details>
 </section>
 <section>
@@ -39,5 +57,8 @@ article button{padding:2px 8px;font-size:13px}a{color:#194b62;overflow-wrap:anyw
 <div class="row"><button id="list">导出链接及状态</button><button id="clear">清空队列</button></div>
 <small>清空队列不会删除文件。运行时保持本页打开。若更换文件夹或评论范围，已完成项不会自动重存，可点对应条目的「重存」。</small>
 </section>
+</details>
 </main>
-<script src="extract.js"></script><script src="save.js"></script><script src="app.js"></script></html>
+<script src="extract.js"></script><script src="save.js"></script>
+<script src="cy-core.js"></script><script src="cy-archive.js"></script>
+<script src="app.js"></script><script src="cy-run.js"></script></html>
