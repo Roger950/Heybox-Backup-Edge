@@ -92,17 +92,25 @@ async function savePost(root,id,p,mode,update){
  for(const src of set){
    update('下载图片 '+(++i)+' / '+set.size);
    let data;
-   try{data=await imageFile(src)}catch(e){if(e.message.includes('限流'))throw e;continue}
+   for(let attempt=0;attempt<3;attempt++){
+     try{data=await imageFile(src);break}catch(e){
+       if(e.message.includes('限流'))throw e;
+       if(attempt===2||/外部图床|格式不支持|图片大小异常/.test(e.message))break;
+       await wait(600*(attempt+1));
+     }
+   }
+   if(!data)continue;
    const name=String(i).padStart(3,'0')+'.'+data.ext;
    await put(imgs,name,data.blob);files.set(src,'images/'+name);
  }
  if(files.size<set.size)warnings.push((set.size-files.size)+' 张图片未保存');
- if(p.missing)warnings.push('有图片未加载');
+ if(p.missing)warnings.push((p.missingCount||1)+' 张图片未加载');
  if(p.folded)warnings.push('正文可能折叠');
  if(p.video)warnings.push('视频或嵌入内容请看原帖');
  if(+mode&&!p.replies.length)warnings.push('未识别到评论');
  const url=postURL(id),date=new Date().toLocaleString('zh-CN',{hour12:false});
- const info=[p.author,p.date,'存档于 '+date,'图片 '+files.size+'/'+set.size,+mode?'已显示的评论及回复 '+p.replies.length+' 条':'未选评论'].filter(Boolean).join(' · ');
+ const expected=set.size+(p.missingCount||0);
+ const info=[p.author,p.date,'存档于 '+date,'图片 '+files.size+'/'+expected,+mode?'已显示的评论及回复 '+p.replies.length+' 条':'未选评论'].filter(Boolean).join(' · ');
  let md='# '+mdText(p.title)+'\n\n[小黑盒原帖]('+url+')　'+mdText(info)+'\n\n';
  let html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\' file:; style-src \'unsafe-inline\'"><title>'+esc(p.title)+'</title><style>body{max-width:780px;margin:36px auto;padding:0 6%;font:17px/1.85 system-ui;color:#192f3d;overflow-wrap:anywhere}img{display:block;max-width:100%;height:auto;margin:16px auto}a{color:#006d61}small{color:#536875}pre,blockquote,section{padding:1em;background:#f4f6f8;white-space:pre-wrap;margin:1em 0}h1{line-height:1.35;font-size:1.7em}td,th{border:1px solid #bbb;padding:6px}@media print{img{max-height:90vh;break-inside:avoid}body{font-size:11pt;margin:0;padding:0}}</style><body><h1>'+esc(p.title)+'</h1><small><a href="'+url+'">小黑盒原帖</a>　'+esc(info)+'</small>';
  if(p.cy?.length){

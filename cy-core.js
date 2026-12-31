@@ -44,7 +44,7 @@ globalThis.CY = (() => {
   function check(data,owner){
     if(data?.format!=='heybox-cy/1'||data.owner!==owner||
        !Array.isArray(data.posts)||!Array.isArray(data.rows)||
-       data.posts.some(p=>!post(p?.id)||!['待存','完成','核对','失败'].includes(p.status)||
+       data.posts.some(p=>!post(p?.id)||!['待存','完成','核对','失败','已跳过'].includes(p.status)||
          (p.folder&&!localFolder(p)))||
        data.rows.some(r=>!r||typeof r.text!=='string'||typeof r.title!=='string'||typeof r.postId!=='string'||
           (r.postId&&!post(r.postId)))||

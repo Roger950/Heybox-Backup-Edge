@@ -11,8 +11,8 @@ const persist=()=>chrome.storage.local.set({queue:q,mode:$('mode').value});
 const el=(tag,v)=>{const n=document.createElement(tag);n.textContent=v;return n};
 function draw(){
  const count=s=>q.filter(a=>a.status===s).length;
- $('count').textContent='共 '+q.length+' 篇　待存 '+count('待存')+'　完成 '+count('完成')+'　核对 '+count('核对')+'　失败 '+count('失败');
- $('meter').max=q.length||1;$('meter').value=count('完成')+count('核对');
+ $('count').textContent='共 '+q.length+' 篇　待存 '+count('待存')+'　完成 '+count('完成')+'　核对 '+count('核对')+'　已跳过 '+count('已跳过')+'　失败 '+count('失败');
+ $('meter').max=q.length||1;$('meter').value=count('完成')+count('核对')+count('已跳过');
  $('queue').replaceChildren();
  for(const a of q){
    const row=el('article',''),state=el('b',a.status),desc=el('div',''),link=el('a',a.title||a.id);
@@ -28,7 +28,7 @@ function draw(){
    }
    row.append(state,desc,ops);$('queue').append(row);
  }
- for(const b of document.querySelectorAll('button,select,textarea'))b.disabled=
+ for(const b of document.querySelectorAll('button,select,textarea,input'))b.disabled=
    b.id==='cyStop'?!cyRunning:b.id==='stop'?(!busy||cyRunning):busy;
 }
 function addItems(items){
@@ -93,12 +93,13 @@ $('list').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(q.map(a=>({...a,url:postURL(a.id)})),null,2)],{type:'application/json'}));
  const link=el('a','');link.href=url;link.download='小黑盒存档清单.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
+class UnavailablePost extends Error {}
 async function exportOne(a,destination=root,mode=$('mode').value,report=say,events=[]){
  const start=Date.now();
  const tab=await chrome.tabs.create({url:postURL(a.id),active:false});
  let keep=false;
  try{
-   const read=async action=>{
+   const probe=async action=>{
      const current=await chrome.tabs.get(tab.id);
      if(!current.url?.startsWith('https://www.xiaoheihe.cn/')||!parseURLs(current.url).some(x=>x[0]===a.id)){
        if(action==='ready'&&Date.now()-start<9000)return {waiting:true};
@@ -106,7 +107,19 @@ async function exportOne(a,destination=root,mode=$('mode').value,report=say,even
      }
      const data=await inject(tab.id,readPage,[action,mode!=='0']);
      if(data.blocked){keep=true;throw Error('遇到验证或登录提示，请处理后继续')}
-     if(data.unavailable)throw Error('帖子不可用');
+     return data;
+   };
+   const read=async action=>{
+     // An empty placeholder may disappear after hydration. Confirm it on
+     // three separate reads, checking the URL and login gate each time.
+     let data=await probe(action);
+     for(let n=0;data.unavailable&&n<2;n++){
+       report((a.title||a.id)+'　页面显示「'+data.unavailable+'」，正在复查…');
+       await wait(1250);
+       if(stop)return {waiting:true};
+       data=await probe(action);
+     }
+     if(data.unavailable)throw new UnavailablePost('页面显示「'+data.unavailable+'」，未保存正文');
      if(data.waiting&&action!=='ready')throw Error('内容尚未加载');
      return data;
    };
@@ -114,11 +127,11 @@ async function exportOne(a,destination=root,mode=$('mode').value,report=say,even
    for(let i=0;i<18;i++){
      await wait(1250);
      if(stop)return;
-     data=await read('ready');if(!data.waiting)break;
+     data=await read('ready');if(stop)return;if(!data.waiting)break;
    }
    if(data.waiting){keep=true;throw Error('未找到正文。请查看保留的标签页，检查登录、网络或页面布局。')}
    a.title=data.title||a.title;
-   await read('expand');await wait(1900);
+   await read('expand');if(stop)return;await wait(1900);
    let last='',stable=0;
    if(mode==='10')for(let i=0;i<10&&!stop;i++){
      report(a.title+'　加载评论，第 '+(i+1)+' 轮');
@@ -128,9 +141,21 @@ async function exportOne(a,destination=root,mode=$('mode').value,report=say,even
      await wait(1750);
    }
    if(stop)return;
+   for(let pass=0;pass<4&&!stop;pass++){
+     const result=await read('hydrate');
+     if(!result.pending)break;
+     report(a.title+'　正在加载配图，剩余 '+result.pending+' / '+result.total);
+     await wait(550+pass*350);
+   }
+   if(stop)return;
    const p=await read('save');
+   if(stop)return;
    if(events.length)p.cy=CY.joinComments(events,p.replies);
    Object.assign(a,await savePost(destination,a.id,p,mode,v=>report(a.title+'　'+v)));
+ }catch(e){
+   if(!(e instanceof UnavailablePost))throw e;
+   a.status='已跳过';a.note=e.message;
+   report((a.title||a.id)+'　已跳过。'+a.note);
  }finally{
    if(!keep){
      const t=await chrome.tabs.get(tab.id).catch(()=>null);
@@ -157,7 +182,9 @@ async function run(trial,retry){
    if(i<pending.length-1)for(let j=0;j<8&&!stop;j++)await wait(500);
  }
  const a=pending[0];
- say(stop?'已暂停，可点「开始 / 继续」。':trial?'试存结果　'+a.status+'　'+(a.note||'')+'。请打开存档检查正文和图片。':'本轮结束。请查看标为「核对」或「失败」的条目。');
+ const skipped=pending.filter(x=>x.status==='已跳过').length;
+ say(stop?'已暂停，可点「开始 / 继续」。':trial?'试存结果　'+a.status+'　'+(a.note||'')+(a.status==='已跳过'?'。可继续试存下一篇。':'。请打开存档检查正文和图片。'):
+   '本轮结束。已跳过 '+skipped+' 篇。可点单篇的「重存」再次尝试。');
 }
 $('trial').onclick=()=>task(()=>run(true,false));
 $('start').onclick=()=>task(()=>run(false,false));

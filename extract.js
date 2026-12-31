@@ -42,18 +42,72 @@ function readPage(action,withComments){
  const one=(s,r=document)=>Array.from(r.querySelectorAll(s)).find(visible);
  const pageText=document.body?.innerText||'';
  if(one('iframe[src*="captcha"],[class*="captcha-dialog"],.geetest_panel,.login-dialog,[class*="login-modal"]')||
- /访问过于频繁|请完成安全验证|请先完成验证|请登录后查看|登录后才能查看|请进行人机验证|^Too Many Requests/i.test(pageText.slice(0,900)))
+ /访问过于频繁|请求过于频繁|请完成安全验证|请先完成验证|请先登录|登录后(?:才能|方可|才可|再)?查看|请进行人机验证|^Too Many Requests/i.test(pageText.slice(0,900)))
    return {blocked:true};
  const scope=one('#page-bbs-link,.hb-bbs-link')||document;
  const content=one('.post__content,.image-text__content,.image-text_content,.hb-article,.bbs-content__content,#post-static,.bbs-video__content-wrapper,article[itemprop="articleBody"]',scope);
- if(!content)return {waiting:true};
- const article=content.closest('.hb-bbs-image-text,.hb-bbs-post,.image-text,.post,article')||content.closest('.image-text__container,.post__container')||content;
+ // A deleted post can replace the entire article. Don't match a phrase in a
+ // paragraph, an empty comment list, a recommendation or a hidden template.
+ const emptyLabel=value=>{
+   const s=(value||'').replace(/[\s\u200B-\u200D\uFEFF]/g,'').replace(/[。！!~～…\.]+$/,'');
+   return /^(?:暂无(?:相关)?内容|(?:抱歉[，,]?)?(?:该|此|这篇|本)?(?:帖子|贴子|原帖|文章|内容|动态|作品|链接|页面)(?:已(?:经)?(?:被)?(?:删除|屏蔽|下架|移除|失效)|已?不存在(?:或已(?:被)?删除)?|不可见|暂不可见))$/.test(s)?s:'';
+ };
+ const bodyText=content?.innerText?.trim()||'';
+ const article=content&&(content.closest('.hb-bbs-image-text,.hb-bbs-post,.image-text,.post,article')||content.closest('.image-text__container,.post__container')||content);
+ const inline=emptyLabel(bodyText);
+ if(inline||!content||(!bodyText&&!article.querySelector('img,.swiper-slide,video'))){
+   const busy='[aria-busy="true"],.skeleton,.loading-mask';
+   if(document.readyState==='loading')return {waiting:true};
+   if(inline)return content.closest(busy)||one(busy,content)?{waiting:true}:{unavailable:inline};
+   const area=scope===document?(one('main,[role="main"]')||document.body):scope;
+   if(area){
+     const excluded='aside,nav,footer,header,button,[hidden],[aria-hidden="true"],[class*="comment"],[class*="reply"],[class*="recommend"],[class*="sidebar"],[class*="related"],[class*="suggest"],[class*="hot-list"]';
+     for(const node of [area,...area.querySelectorAll('div,span,p,h1,h2,h3,strong,section,article,[role="status"],[class*="empty"],[class*="error"]')]){
+       if(!emptyLabel(node.textContent)||node.closest(excluded+','+busy)||node.querySelector(excluded+','+busy)||!visible(node))continue;
+       const label=emptyLabel(node.innerText);
+       if(label)return {unavailable:label};
+     }
+   }
+   return {waiting:true};
+ }
  const comments=one('.link-comment,.comment-list',scope);
  const label=s=>(one(s,scope)?.innerText||'').trim().split('\n')[0];
  const title=label('.bbs-content__title,.image-text__title,.image-text_title,.post__title,.link-title,h1')||document.title.replace(/\s*[-_|]\s*小黑盒.*/,'').trim()||'小黑盒帖子';
- if(/帖子已删除|内容不存在|内容已被删除|已被屏蔽|登录后查看/.test(content.innerText.trim().slice(0,70)))return {unavailable:true};
- if(!content.innerText.trim()&&!article.querySelector('img,.swiper-slide'))return {waiting:true};
  if(action==='ready')return {title};
+ // Reading .src on an empty attribute yields the post URL. Only accept an
+ // actual image candidate, including lazy attributes and selected srcsets.
+ function imageSource(im){
+   const attr=k=>im.getAttribute(k)?.trim();
+   const page=new URL(location.href);
+   const sources=['data-original','data-src','data-url','data-lazy-src','data-original-src'].map(attr);
+   sources.push(im.currentSrc,attr('src'),attr('data-srcset')?.split(',')[0].trim().split(/\s/)[0],
+     attr('srcset')?.split(',')[0].trim().split(/\s/)[0]);
+   for(const value of sources){
+     if(!value||/^[?#]/.test(value))continue;
+     try{
+       const u=new URL(value,location.href);
+       if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.port)continue;
+       if(u.origin===page.origin&&u.pathname===page.pathname)continue;
+       if(/\/(?:placeholder|loading|blank|transparent|8852ab726f691652841cc27df2f864e6)\.(?:png|gif|webp|jpe?g)$/i.test(u.pathname))continue;
+       u.hash='';return u.href;
+     }catch{}
+   }
+   return '';
+ }
+ if(action==='hydrate'){
+   const candidates=[...article.querySelectorAll('img')];
+   if(withComments&&comments)candidates.push(...comments.querySelectorAll('.comment-item__content img,.comment-content img,.reply-content img,.children-item__comment-content img'));
+   const imgs=candidates.filter(im=>!im.closest('[class*="avatar"],[class*="icon"],[class*="recommend"],[hidden]'));
+   const pending=imgs.filter(im=>!imageSource(im));
+   // The site's first three images may be the only ones with URLs. Walk
+   // each remaining position, including in a nested scrolling container.
+   for(const im of pending){
+     im.loading='eager';
+     im.scrollIntoView({block:'center',behavior:'instant'});
+     if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('scroll'));
+   }
+   return {total:imgs.length,pending:pending.length};
+ }
  const controls=(root,re)=>{
    if(!root)return [];
    return [...root.querySelectorAll('button,span,a,div,[role="button"]')].filter(e=>e.children.length<=1&&e.textContent.length<24&&visible(e)&&!e.closest('a[href],form,textarea,[contenteditable=true],pre,code')&&re.test(e.innerText.replace(/\s/g,''))&&
@@ -76,15 +130,15 @@ function readPage(action,withComments){
    return {mark:String(items.length)+'/'+comments.innerText.length};
  }
  // 生成简化的文档树，不复制网站脚本、样式或事件。
- const seen=new Set();
+ const seen=new Set();let missingCount=0;
  function tree(node){
    if(node.nodeType===3)return node.nodeValue;
    if(node.nodeType!==1||node.matches('script,style,iframe,button,form,textarea,input,noscript,svg,video,audio,object,embed,template,[hidden],.link-comment,.post__actions,.link-user,.image-text__title,.post__title,[class*="avatar"],[class*="toolbar"],[class*="recommend"],[contenteditable=true]'))return null;
    if(node.tagName==='IMG'){
-     const url=[node.dataset.original,node.dataset.src,node.dataset.url,node.currentSrc,node.src].find(x=>x&&/^(https?:|\/\/|\/)/i.test(x));
-     if(!url)return node.alt||'〔图片未加载〕';
-     let src;try{src=new URL(url,location.href).href}catch{return null}
-     if(seen.has(src))return null;
+     const src=imageSource(node);
+     if(!src){missingCount++;return '〔图片未加载〕'}
+     // Deduplicate downloads in savePost, not inline placements.
+     if(!content.contains(node)&&!comments?.contains(node)&&seen.has(src))return null;
      seen.add(src);return {tag:'img',src};
    }
    const tag=node.tagName.toLowerCase();
@@ -118,6 +172,6 @@ function readPage(action,withComments){
  }
  return {title,author:label('.link-user__username,.image-text__author,.post-author,.author-name'),
  date:label('.image-text__time,.post-time,.publish-time,time'),body:[body,...gallery].filter(Boolean),replies,
- video:!!article.querySelector('video,iframe'),missing:!!article.querySelector('img:not([src]):not([data-src]):not([data-original])'),
+ video:!!article.querySelector('video,iframe'),missing:missingCount>0,missingCount,
  folded:controls(article,/^(展开全文|查看全文|阅读全文|展开全部)$/).length>0};
 }

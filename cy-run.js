@@ -47,7 +47,7 @@ function cyStatus(text){$('cyMessage').textContent=text}
 function cySummary(db){
   $('cyCount').textContent=archiveCY.stats(db);
   $('cyMeter').max=db.posts.length||1;
-  $('cyMeter').value=db.posts.filter(a=>a.status==='完成'||a.status==='核对').length;
+  $('cyMeter').value=db.posts.filter(a=>['完成','核对','已跳过'].includes(a.status)).length;
 }
 async function backupCY(listOnly){
   const tabId=source;
@@ -103,7 +103,9 @@ async function backupCY(listOnly){
   if(stop||!scanned){cyStatus('已暂停。选择同一位置可继续。');return}
   if(!count){cyStatus('当前列表返回 0 条插眼，请核对 App 内数量。已保留所有历史记录。');return}
   if(listOnly){cyStatus(db.scan+' 已写入索引和清单，本次没有下载原帖。');return}
-  const todo=db.posts.filter(p=>p.status==='待存'||p.status==='失败');
+  const retrySkipped=$('cyRetrySkipped').checked;
+  $('cyRetrySkipped').checked=false;
+  const todo=db.posts.filter(p=>p.status==='待存'||p.status==='失败'||(retrySkipped&&p.status==='已跳过'));
   const byPost=new Map();
   for(const r of db.rows){
     if(!byPost.has(r.postId))byPost.set(r.postId,[]);
@@ -135,7 +137,8 @@ async function backupCY(listOnly){
   }finally{await archiveCY.write(dir,db);cySummary(db)}
   cyStatus(reason?'已暂停。'+reason+'　处理后选择同一位置继续。':stop?
     '已暂停。重新选择同一位置即可继续。':
-    '已写入「打开索引.html」。'+(db.posts.some(p=>p.status!=='完成')?'请检查核对、失败和待存项。':'')+'本次新增 '+(db.rows.length-before)+' 条插眼。');
+    '已写入「打开索引.html」。'+(db.posts.some(p=>p.status==='已跳过')?'已跳过的原帖仍保留插眼和链接。':'')+
+    (db.posts.some(p=>['待存','核对','失败'].includes(p.status))?'请检查核对、失败和待存项。':'')+'本次新增 '+(db.rows.length-before)+' 条插眼。');
 }
 async function startCY(listOnly){
   if(busy)return;

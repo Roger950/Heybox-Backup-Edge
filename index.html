@@ -24,7 +24,7 @@ article button{padding:2px 8px;font-size:13px}a{color:#194b62;overflow-wrap:anyw
 @media(max-width:540px){main{margin:20px auto;padding:0 12px}section,.cy{padding:16px}h1{font-size:24px}button,select{max-width:100%}}
 </style>
 <main>
-<small>本机存档　/　版本 1.1.0</small>
+<small>本机存档　/　版本 1.1.2</small>
 <h1>小黑盒收藏备份</h1>
 <p id="source"></p>
 <section class="cy">
@@ -32,8 +32,9 @@ article button{padding:2px 8px;font-size:13px}a{color:#194b62;overflow-wrap:anyw
 <p>选择保存位置后，自动读取当前账号的插眼记录。同一帖下的多次插眼分别保留，原帖只保存一次。</p>
 <div class="row"><label for="cyMode">原帖内容</label><select id="cyMode"><option value="0">正文和图片</option><option value="1" selected>正文、图片和已显示的评论</option><option value="10">另尝试加载评论，最多 10 轮</option></select></div>
 <div class="row"><button id="cyGo" class="go">一键备份 CY</button><button id="cyList">仅备份插眼清单</button><button id="cyStop" disabled>暂停备份</button></div>
+<label><input type="checkbox" id="cyRetrySkipped"> 本次也重试已跳过的原帖</label>
 <div id="cyMessage" role="status">首次使用可先备份清单，核对数量后再保存原帖。</div>
-<div id="cyCount"></div><progress id="cyMeter" max="1" value="0" aria-label="已写入原帖的比例"></progress>
+<div id="cyCount"></div><progress id="cyMeter" max="1" value="0" aria-label="已处理原帖的比例（含跳过）"></progress>
 <small>保留来源页和本面板。重选同一位置可续存，打开「打开索引.html」离线阅读。已删除或未展开的评论可能缺失。</small>
 </section>
 <details class="standard"><summary>普通收藏备份<small>收集收藏夹、打开的帖子或手动粘贴链接</small></summary>
@@ -47,7 +48,7 @@ article button{padding:2px 8px;font-size:13px}a{color:#194b62;overflow-wrap:anyw
 <h2>2　保存到本地</h2>
 <div class="row"><button id="pick">选择存档文件夹</button><b id="path">尚未选择</b></div>
 <div class="row"><label for="mode">评论范围</label><select id="mode"><option value="0">仅正文和图片</option><option value="1" selected>含已显示的评论</option><option value="10">尝试再加载评论，最多 10 轮</option></select></div>
-<p>每篇生成 Markdown 和 HTML，共用本地图片。评论顺序跟随网页，加载轮数不等于页数。先试存一篇，确认效果后再批量运行。</p>
+<p>每篇生成 Markdown 和 HTML，共用本地图片。评论顺序跟随网页，加载轮数不等于页数。长帖会逐图加载。旧存档缺图时，可重试异常项或粘贴原帖链接另存。</p>
 <div class="row"><button id="trial">试存首篇待办</button><button class="go" id="start">开始 / 继续</button><button id="stop" disabled>暂停</button><button id="retry">重试异常项</button></div>
 <div role="status" id="message">请先收集链接，核对数量和标题。列表可能混入推荐帖，可单独移除。</div>
 </section>

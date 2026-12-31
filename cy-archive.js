@@ -35,7 +35,7 @@ const archiveCY = (() => {
   function stats(db) {
     const n=s=>db.posts.filter(p=>p.status===s).length;
     return db.rows.length+' 条插眼 · '+db.posts.length+' 篇原帖 · 完成 '+n('完成')+
-      ' · 核对 '+n('核对')+' · 失败 '+n('失败')+' · 待存 '+n('待存')+
+      ' · 核对 '+n('核对')+' · 已跳过 '+n('已跳过')+' · 失败 '+n('失败')+' · 待存 '+n('待存')+
       ' · 无原帖链接 '+db.rows.filter(r=>!r.postId).length;
   }
   const fmt=s=>s?new Date(s).toLocaleString('zh-CN',{hour12:false}):'时间未知';
